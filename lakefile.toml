@@ -1,0 +1,38 @@
+name = "sortlearn"
+version = "0.1.0"
+defaultTargets = ["sortlearn", "trie_exp", "combo_exp", "demo_worker", "conv_trie"]
+
+[[lean_lib]]
+name = "SortLearn"
+
+[[lean_exe]]
+name = "sortlearn"
+root = "Main"
+
+[[lean_lib]]
+name = "TrieExp"
+
+[[lean_exe]]
+name = "trie_exp"
+root = "TrieMain"
+
+[[lean_lib]]
+name = "ComboExp"
+
+[[lean_exe]]
+name = "combo_exp"
+root = "ComboMain"
+
+[[lean_lib]]
+name = "Demo"
+
+[[lean_exe]]
+name = "demo_worker"
+root = "Demo.Worker"
+
+[[lean_lib]]
+name = "ConvTrie"
+
+[[lean_exe]]
+name = "conv_trie"
+root = "ConvTrieMain"

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SortLearn — Verified Lean 4 Quotient & 3D-Hilbert Multi-Modal Lab</title>
+<style>
+  :root {
+    --bg: #0c1017; --card: #151c27; --border: #263245; --text: #e6edf3;
+    --muted: #8b9bb4; --accent: #38bdf8; --good: #22c55e; --warn: #f59e0b; --bad: #ef4444;
+  }
+  * { box-sizing: border-box; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr 370px; gap: 16px; max-width: 1340px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+  canvas { width: 280px; height: 280px; image-rendering: pixelated; border: 2px solid var(--border); border-radius: 8px; cursor: crosshair; background: #000; display: block; margin: 0 auto 10px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+  button, select {
+    background: #1e293b; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.active { background: #0369a1; border-color: var(--accent); }
+  button.danger { background: #7f1d1d; border-color: var(--bad); }
+  button.good { background: #14532d; border-color: var(--good); }
+  .digit-btns button { width: 29px; padding: 5px 0; text-align: center; }
+  .big-pred { display: flex; align-items: baseline; gap: 14px; margin-bottom: 12px; }
+  .pred-num { font-size: 56px; font-weight: 800; line-height: 1; color: var(--good); }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .badge.ok { background: rgba(34,197,94,.16); color: #4ade80; border: 1px solid rgba(34,197,94,.4); }
+  .badge.warn { background: rgba(245,158,11,.16); color: #fbbf24; border: 1px solid rgba(245,158,11,.4); }
+  .bar-row { display: grid; grid-template-columns: 22px 1fr 52px; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; }
+  .bar-track { height: 14px; background: #0b1220; border-radius: 4px; overflow: hidden; border: 1px solid #1e293b; }
+  .bar-fill { height: 100%; background: var(--accent); transition: width 0.12s; }
+  .bar-fill.top { background: var(--good); }
+  .toggle-box { background: #0f1623; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .toggle-box label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin: 5px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #1e293b; }
+  tr.pt-row:hover { background: #1e293b; cursor: pointer; }
+  .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; }
+  audio { width: 100%; height: 32px; margin-top: 6px; }
+  .legend { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div style="max-width:1340px;margin:0 auto;">
+  <h1>SortLearn — Interactive Lean 4 Quotient &amp; 3D-Hilbert Multi-Modal Lab</h1>
+  <div class="sub">Live compiled Lean 4 engine · Zero floats in 3D-Hilbert Vision+Audio fusion · Formally proved <code>Quotient.sound</code> invariance &amp; <code>surgical_erasure_invariance</code></div>
+
+  <div class="grid">
+    <!-- LEFT: INTERACTIVE 28x28 CANVAS + AUDIO -->
+    <div class="card">
+      <h2>1. Multimodal Input (Vision + Real WAV)</h2>
+      <canvas id="canvas" width="280" height="280"></canvas>
+      <div class="legend">Draw with left click · Hover proof-tree rows to inspect boxes</div>
+
+      <div class="row">
+        <button id="toolDraw" class="active" onclick="setTool('draw')">Draw Brush</button>
+        <button id="toolErase" onclick="setTool('erase')">Occlusion Eraser</button>
+        <button onclick="clearCanvas()">Clear</button>
+      </div>
+      <div class="row">
+        <button onclick="occlude('top')">Occlude Top Half</button>
+        <button onclick="occlude('bot')">Occlude Bottom</button>
+        <button onclick="occlude('center')">12×12 Hole</button>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);margin:8px 0 4px;">Load Real Held-Out MNIST t10k + Real FSDD Spoken WAV:</div>
+      <div class="row digit-btns" id="sampleBtns"></div>
+
+      <div class="toggle-box" style="margin-top:10px;">
+        <div style="font-size:12px;font-weight:600;margin-bottom:4px;">Real Spoken Audio (FSDD 8kHz PCM)</div>
+        <div id="audioMeta" class="mono" style="color:var(--muted);">No audio loaded (click a digit 0–9 above)</div>
+        <audio id="audioPlayer" controls></audio>
+      </div>
+    </div>
+
+    <!-- CENTER: PREDICTIONS + ALGEBRAIC SURGERY CONTROLS -->
+    <div class="card">
+      <h2>2. Live Joint Prediction &amp; Algebraic Surgery</h2>
+      <div class="big-pred">
+        <div class="pred-num" id="predNum">-</div>
+        <div>
+          <div id="subPreds" class="mono" style="margin-bottom:6px;">Vis: - · Aud: -</div>
+          <div id="verifBadge" class="badge ok">Lean 4 Invariants Verified</div>
+        </div>
+      </div>
+
+      <div class="toggle-box">
+        <div style="font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:6px;">
+          Provable Surgical Erasure (<code>Speaker : Fin 6 → Unit</code>)
+        </div>
+        <div class="row">
+          <span style="font-size:12px;">Speaker metadata:</span>
+          <select id="speakerSel" onchange="runInfer()">
+            <option value="0">george (biased 0..4)</option>
+            <option value="1">jackson (biased 0..4)</option>
+            <option value="2">lucas (biased 0..4)</option>
+            <option value="3">nicolas (biased 5..9)</option>
+            <option value="4">theo (biased 5..9)</option>
+            <option value="5">yweweler (biased 5..9)</option>
+          </select>
+          <button id="btnErase" class="danger" onclick="toggleErase()">Erase Speaker Bias</button>
+        </div>
+        <div id="spkLeakInfo" class="mono" style="color:var(--muted);">Max vote delta (george vs yweweler): -</div>
+      </div>
+
+      <div class="toggle-box">
+        <div style="font-size:12px;font-weight:700;color:var(--accent);margin-bottom:4px;">
+          Causal Modality Ablation &amp; Calibration
+        </div>
+        <label><input type="checkbox" id="chkAblVis" onchange="runInfer()" /> Collapse Vision → <code>Unit</code> (Audio-only)</label>
+        <label><input type="checkbox" id="chkAblAud" onchange="runInfer()" /> Collapse Audio → <code>Unit</code> (Vision-only)</label>
+        <label><input type="checkbox" id="chkCalib" checked onchange="runInfer()" /> Occlusion-Resilient Integer Calibration</label>
+        <label><input type="checkbox" id="chkInv" onchange="redraw()" /> Overlay Provable Invariance Mask (<code>Quotient.sound</code>)</label>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Joint 10-Digit Integer Scores (Zero Floats):</div>
+      <div id="scoreBars"></div>
+    </div>
+
+    <!-- RIGHT: EXACT PROOF TREE + COUNTERFACTUALS -->
+    <div class="card">
+      <h2>3. Exact Proof-Tree &amp; Counterfactuals</h2>
+      <div class="toggle-box">
+        <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:4px;">
+          Provable Invariance Certificate (<code>Quotient.sound</code>)
+        </div>
+        <div id="invStats" class="mono" style="color:var(--text);">Load or draw a digit...</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+          Cyan ink = provably invariant pixel (flipping stays inside same Layer-1 equivalence class).
+        </div>
+      </div>
+
+      <div class="toggle-box">
+        <div style="font-size:12px;font-weight:700;color:#c084fc;margin-bottom:6px;">
+          Minimal Counterfactual Edit (2×2 Patch Surgery)
+        </div>
+        <div class="row">
+          <span style="font-size:12px;">Flip prediction to:</span>
+          <select id="cfTarget">
+            <option>0</option><option>1</option><option>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option selected>8</option><option>9</option>
+          </select>
+          <button onclick="runCounterfactual()">Find Edit</button>
+          <button id="btnApplyCF" style="display:none;" class="good" onclick="applyCF()">Apply to Canvas</button>
+        </div>
+        <div id="cfInfo" class="mono" style="color:var(--muted);">Click "Find Edit" to locate minimal boundary-crossing patches.</div>
+      </div>
+
+      <div style="font-size:12px;color:var(--muted);margin:8px 0 4px;">Top-5 Exact Quotient Classes Driving Margin:</div>
+      <table>
+        <thead><tr><th>Region</th><th>Cls (Fiber)</th><th>Paths</th><th>ΔM</th></tr></thead>
+        <tbody id="proofBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let pixels = new Array(784).fill(0);
+let tool = 'draw';
+let drawing = false;
+let currentAudIdx = -1;
+let erased = false;
+let lastResp = null;
+let hoverBox = null;
+let cfResult = null;
+let inferTimer = null;
+
+// Build 0..9 sample buttons
+const sb = document.getElementById('sampleBtns');
+for (let d = 0; d < 10; d++) {
+  const b = document.createElement('button');
+  b.textContent = d;
+  b.onclick = () => loadSample(d);
+  sb.appendChild(b);
+}
+
+function setTool(t) {
+  tool = t;
+  document.getElementById('toolDraw').classList.toggle('active', t === 'draw');
+  document.getElementById('toolErase').classList.toggle('active', t === 'erase');
+}
+
+function clearCanvas() {
+  pixels.fill(0);
+  cfResult = null;
+  document.getElementById('btnApplyCF').style.display = 'none';
+  redraw();
+  scheduleInfer();
+}
+
+function occlude(kind) {
+  for (let r = 0; r < 28; r++) {
+    for (let c = 0; c < 28; c++) {
+      if (kind === 'top' && r < 14) pixels[r * 28 + c] = 0;
+      if (kind === 'bot' && r >= 14) pixels[r * 28 + c] = 0;
+      if (kind === 'center' && r >= 8 && r < 20 && c >= 8 && c < 20) pixels[r * 28 + c] = 0;
+    }
+  }
+  cfResult = null;
+  redraw();
+  runInfer();
+}
+
+function toggleErase() {
+  erased = !erased;
+  const btn = document.getElementById('btnErase');
+  btn.textContent = erased ? 'Speaker Erased (Unit)' : 'Erase Speaker Bias';
+  btn.className = erased ? 'good' : 'danger';
+  runInfer();
+}
+
+function paintAt(evt) {
+  const rect = canvas.getBoundingClientRect();
+  const c = Math.floor((evt.clientX - rect.left) / 10);
+  const r = Math.floor((evt.clientY - rect.top) / 10);
+  const rad = tool === 'erase' ? 2 : 1;
+  for (let dr = -rad; dr <= rad; dr++) {
+    for (let dc = -rad; dc <= rad; dc++) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && rr < 28 && cc >= 0 && cc < 28) {
+        if (tool === 'erase') {
+          pixels[rr * 28 + cc] = 0;
+        } else {
+          const dist = Math.abs(dr) + Math.abs(dc);
+          const add = dist === 0 ? 255 : (dist === 1 ? 190 : 90);
+          pixels[rr * 28 + cc] = Math.min(255, Math.max(pixels[rr * 28 + cc], add));
+        }
+      }
+    }
+  }
+  cfResult = null;
+  redraw();
+  scheduleInfer();
+}
+
+canvas.addEventListener('mousedown', e => { drawing = true; paintAt(e); });
+window.addEventListener('mouseup', () => { drawing = false; });
+canvas.addEventListener('mousemove', e => { if (drawing) paintAt(e); });
+
+function redraw() {
+  ctx.clearRect(0, 0, 280, 280);
+  const showInv = document.getElementById('chkInv').checked && lastResp && lastResp.invMask;
+  for (let r = 0; r < 28; r++) {
+    for (let c = 0; c < 28; c++) {
+      const v = pixels[r * 28 + c];
+      if (showInv) {
+        const m = lastResp.invMask[r * 28 + c];
+        if (m === 3) ctx.fillStyle = `rgb(34, 211, 238)`;       // provably invariant ink (cyan)
+        else if (m === 2) ctx.fillStyle = `rgb(251, 191, 36)`;  // sensitive ink (amber)
+        else if (m === 1) ctx.fillStyle = `rgb(15, 28, 42)`;    // invariant bg
+        else ctx.fillStyle = `rgb(30, 18, 22)`;                 // sensitive bg
+      } else {
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+      }
+      ctx.fillRect(c * 10, r * 10, 10, 10);
+    }
+  }
+  if (cfResult && cfResult.edits) {
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 2;
+    for (const e of cfResult.edits) {
+      ctx.strokeRect(e.c * 10 + 1, e.r * 10 + 1, 18, 18);
+    }
+  }
+  if (hoverBox) {
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(hoverBox.c0 * 10, hoverBox.r0 * 10, (hoverBox.c1 - hoverBox.c0 + 1) * 10, (hoverBox.r1 - hoverBox.r0 + 1) * 10);
+  }
+}
+
+function scheduleInfer() {
+  clearTimeout(inferTimer);
+  inferTimer = setTimeout(runInfer, 60);
+}
+
+async function loadSample(d) {
+  const res = await fetch(`/api/sample?digit=${d}`);
+  const data = await res.json();
+  pixels = data.pixels;
+  currentAudIdx = data.audIdx;
+  cfResult = null;
+  document.getElementById('btnApplyCF').style.display = 'none';
+  document.getElementById('speakerSel').value = String(data.speakerId);
+  document.getElementById('audioMeta').textContent = `Real WAV: ${data.wav} (true=${data.digit}, speaker=${data.speaker})`;
+  const player = document.getElementById('audioPlayer');
+  player.src = `/wav/${data.wav}`;
+  redraw();
+  runInfer();
+}
+
+async function runInfer() {
+  const payload = {
+    audIdx: currentAudIdx,
+    speakerId: parseInt(document.getElementById('speakerSel').value, 10),
+    ablateVis: document.getElementById('chkAblVis').checked,
+    ablateAud: document.getElementById('chkAblAud').checked,
+    erased,
+    calibrated: document.getElementById('chkCalib').checked,
+    pixels
+  };
+  const res = await fetch('/api/infer', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  lastResp = await res.json();
+  renderResp(lastResp);
+}
+
+function renderResp(r) {
+  document.getElementById('predNum').textContent = r.pred;
+  document.getElementById('subPreds').textContent =
+    `Vis Trie: ${r.visPred} (${r.vAgree ? 'L1=L2' : 'L1≠L2'}) · Aud Trie: ${currentAudIdx >= 0 ? r.audPred : 'none'}`;
+  const badge = document.getElementById('verifBadge');
+  if (r.maxSpkDelta === 0) {
+    badge.className = 'badge ok';
+    badge.textContent = `${r.verifiedTypes} Quotient Types Verified · 0 Speaker Leakage`;
+  } else {
+    badge.className = 'badge warn';
+    badge.textContent = `Speaker Bias Active (Δ=${r.maxSpkDelta}) — Click Erase!`;
+  }
+  document.getElementById('spkLeakInfo').textContent =
+    `Max vote delta (george vs yweweler): ${r.maxSpkDelta} ${r.maxSpkDelta === 0 ? '✓ provably 0 (surgical_erasure_invariance)' : '⚠ biased!'}`;
+
+  const invPct = Math.round((r.invAll * 1000) / 784) / 10;
+  const inkPct = r.inkTot > 0 ? Math.round((r.inkInv * 1000) / r.inkTot) / 10 : 0;
+  document.getElementById('invStats').textContent =
+    `${r.invAll}/784 pixels (${invPct}%) provably invariant · ${r.inkInv}/${r.inkTot} ink pixels (${inkPct}%)`;
+
+  // Render score bars
+  const sc = r.jointScores;
+  const mn = Math.min(...sc), mx = Math.max(...sc);
+  const span = Math.max(1, mx - mn);
+  const bars = document.getElementById('scoreBars');
+  bars.innerHTML = '';
+  for (let d = 0; d < 10; d++) {
+    const pct = Math.round(((sc[d] - mn) * 100) / span);
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    row.innerHTML = `<strong>${d}</strong><div class="bar-track"><div class="bar-fill ${d === r.pred ? 'top' : ''}" style="width:${pct}%"></div></div><span class="mono">${sc[d]}</span>`;
+    bars.appendChild(row);
+  }
+
+  // Render proof tree
+  const pb = document.getElementById('proofBody');
+  pb.innerHTML = '';
+  for (const item of r.proofTree) {
+    const tr = document.createElement('tr');
+    tr.className = 'pt-row';
+    tr.innerHTML = `<td class="mono">${item.region.split(' ')[0]}</td><td class="mono">[${item.classId}] (${item.fiber})</td><td class="mono">${item.pathsPred}:${item.pathsAlt}</td><td class="mono" style="color:#4ade80">+${item.margin}</td>`;
+    tr.onmouseenter = () => { hoverBox = item; redraw(); };
+    tr.onmouseleave = () => { hoverBox = null; redraw(); };
+    pb.appendChild(tr);
+  }
+  redraw();
+}
+
+async function runCounterfactual() {
+  const target = parseInt(document.getElementById('cfTarget').value, 10);
+  const res = await fetch('/api/counterfactual', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target, pixels })
+  });
+  cfResult = await res.json();
+  document.getElementById('cfInfo').textContent =
+    `${cfResult.numEdits} minimal 2×2 patch edit(s) -> pred = ${cfResult.cfPred} (purple boxes on canvas)`;
+  document.getElementById('btnApplyCF').style.display = cfResult.numEdits > 0 ? 'inline-block' : 'none';
+  redraw();
+}
+
+function applyCF() {
+  if (cfResult && cfResult.editedPixels) {
+    pixels = cfResult.editedPixels;
+    cfResult = null;
+    document.getElementById('btnApplyCF').style.display = 'none';
+    redraw();
+    runInfer();
+  }
+}
+
+// Load a real held-out '8' + spoken WAV on startup!
+loadSample(8);
+</script>
+</body>
+</html>
